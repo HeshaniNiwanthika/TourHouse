@@ -1,98 +1,266 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
-
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  StyleSheet,
+  SafeAreaView,
+  TouchableOpacity,
+  ActivityIndicator,
+  RefreshControl,
+} from 'react-native';
+import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { VehicleCard } from '@/components/vehicle-card';
+import { FilterChips } from '@/components/ui/filter-chips';
+import { Vehicle, fetchVehicles, vehicleTypes } from '@/data/mockData';
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [selectedType, setSelectedType] = useState('all');
+  const [selectedDriverOption, setSelectedDriverOption] = useState<'all' | 'with' | 'without'>('all');
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  useEffect(() => {
+    loadVehicles();
+  }, [selectedType, selectedDriverOption]);
+
+  const loadVehicles = async () => {
+    setLoading(true);
+    try {
+      const filters: any = {};
+      if (selectedType !== 'all') {
+        filters.type = selectedType;
+      }
+      if (selectedDriverOption === 'with') {
+        filters.withDriver = true;
+      } else if (selectedDriverOption === 'without') {
+        filters.withDriver = false;
+      }
+      
+      const data = await fetchVehicles(filters);
+      setVehicles(data);
+    } catch (error) {
+      console.error('Error loading vehicles:', error);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadVehicles();
+  };
+
+  const handleVehiclePress = (vehicleId: string) => {
+    router.push(`/vehicle-details?id=${vehicleId}`);
+  };
+
+  const handleSearch = () => {
+    router.push('/search');
+  };
+
+  const driverOptions = [
+    { value: 'all', label: 'All' },
+    { value: 'with', label: 'With Driver' },
+    { value: 'without', label: 'Self Drive' },
+  ];
+
+  return (
+    <SafeAreaView style={styles.container}>
+      {/* Header */}
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.greeting}>Welcome to</Text>
+          <Text style={styles.appName}>TourHouse</Text>
+        </View>
+        <TouchableOpacity style={styles.searchButton} onPress={handleSearch}>
+          <Ionicons name="search" size={24} color="#1F2937" />
+        </TouchableOpacity>
+      </View>
+
+      {/* Location */}
+      <TouchableOpacity style={styles.locationBar}>
+        <Ionicons name="location" size={20} color="#FF6B35" />
+        <Text style={styles.locationText}>Sri Lanka</Text>
+        <Ionicons name="chevron-down" size={20} color="#6B7280" />
+      </TouchableOpacity>
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#FF6B35']} />
+        }
+      >
+        {/* Featured Banner */}
+        <View style={styles.banner}>
+          <Text style={styles.bannerTitle}>Find Your Perfect Ride</Text>
+          <Text style={styles.bannerSubtitle}>
+            Explore Sri Lanka with our trusted vehicle rentals
+          </Text>
+        </View>
+
+        {/* Vehicle Type Filter */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Vehicle Type</Text>
+          <FilterChips
+            options={vehicleTypes}
+            selectedValue={selectedType}
+            onSelect={setSelectedType}
+          />
+        </View>
+
+        {/* Driver Option Filter */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Driver Options</Text>
+          <FilterChips
+            options={driverOptions}
+            selectedValue={selectedDriverOption}
+            onSelect={(value) => setSelectedDriverOption(value as any)}
+          />
+        </View>
+
+        {/* Vehicles List */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Available Vehicles</Text>
+            <Text style={styles.resultsCount}>{vehicles.length} found</Text>
+          </View>
+
+          {loading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color="#FF6B35" />
+            </View>
+          ) : vehicles.length === 0 ? (
+            <View style={styles.emptyContainer}>
+              <Ionicons name="car-outline" size={64} color="#D1D5DB" />
+              <Text style={styles.emptyText}>No vehicles found</Text>
+              <Text style={styles.emptySubtext}>Try adjusting your filters</Text>
+            </View>
+          ) : (
+            vehicles.map((vehicle) => (
+              <VehicleCard
+                key={vehicle.id}
+                vehicle={vehicle}
+                onPress={() => handleVehiclePress(vehicle.id)}
+              />
+            ))
+          )}
+        </View>
+
+        <View style={styles.footer} />
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
+  container: {
+    flex: 1,
+    backgroundColor: '#F9FAFB',
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    backgroundColor: '#FFFFFF',
+  },
+  greeting: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  appName: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#FF6B35',
+  },
+  searchButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  locationBar: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
     gap: 8,
   },
-  stepContainer: {
-    gap: 8,
+  locationText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#1F2937',
+  },
+  banner: {
+    backgroundColor: '#FF6B35',
+    marginHorizontal: 16,
+    marginTop: 16,
+    padding: 24,
+    borderRadius: 16,
+  },
+  bannerTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#FFFFFF',
     marginBottom: 8,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  bannerSubtitle: {
+    fontSize: 14,
+    color: '#FFFFFF',
+    opacity: 0.9,
+  },
+  section: {
+    marginTop: 24,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    marginBottom: 12,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1F2937',
+    paddingHorizontal: 16,
+    marginBottom: 8,
+  },
+  resultsCount: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  loadingContainer: {
+    paddingVertical: 40,
+    alignItems: 'center',
+  },
+  emptyContainer: {
+    paddingVertical: 40,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#4B5563',
+    marginTop: 16,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#9CA3AF',
+    marginTop: 4,
+  },
+  footer: {
+    height: 32,
   },
 });
